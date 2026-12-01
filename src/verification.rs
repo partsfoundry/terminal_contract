@@ -1,7 +1,8 @@
-//! **Machine-checked proofs (Kani) of the request word and the badge table**: [`decode`] and
-//! [`admits`] answer every input without panicking, [`decode`] refuses exactly the words with a
-//! reserved bit set, and [`admits`] is the table its documentation states. Behind `#[cfg(kani)]`,
-//! so only `cargo kani` compiles them.
+//! **Machine-checked proofs (Kani) of the request word, the badge table and the byte packing**:
+//! [`decode`] and [`admits`] answer every input without panicking, [`decode`] refuses exactly the
+//! words with a reserved bit set, [`admits`] is the table its documentation states, and
+//! [`unpack_bytes`] reads back what [`pack_bytes`] packed. Behind `#[cfg(kani)]`, so only `cargo
+//! kani` compiles them.
 
 use super::*;
 
@@ -60,4 +61,36 @@ fn admits_follows_the_documented_badge_table() {
         false
     };
     assert_eq!(admits(badge, operation), expected);
+}
+
+/// Falsification: replayable `falsifications/verification.unpack_bytes_reads_back_what_pack_bytes_packed.patch`
+/// **[`unpack_bytes`] reads back what [`pack_bytes`] packed**, for every run of up to nine bytes:
+/// the count taken is the length capped at eight, and the bytes unpacked at that count are the
+/// bytes taken, followed by zeros. For every word and count, [`unpack_bytes`] answers the word's
+/// first `count` bytes followed by zeros, and `None` for every count past eight.
+#[kani::proof]
+fn unpack_bytes_reads_back_what_pack_bytes_packed() {
+    let bytes: [u8; 9] = kani::any();
+    let length: usize = kani::any();
+    kani::assume(length <= bytes.len());
+    let (word, taken) = pack_bytes(&bytes[..length]);
+    assert_eq!(taken, length.min(8));
+    let unpacked = unpack_bytes(word, taken).unwrap();
+    for index in 0..8 {
+        let expected = if index < taken { bytes[index] } else { 0 };
+        assert_eq!(unpacked[index], expected);
+    }
+    let word: u64 = kani::any();
+    let count: usize = kani::any();
+    match unpack_bytes(word, count) {
+        None => assert!(count > 8),
+        Some(unpacked) => {
+            assert!(count <= 8);
+            let packed = word.to_le_bytes();
+            for index in 0..8 {
+                let expected = if index < count { packed[index] } else { 0 };
+                assert_eq!(unpacked[index], expected);
+            }
+        }
+    }
 }

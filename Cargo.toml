@@ -7,9 +7,19 @@ description = "The request and reply words of a terminal served over a message-p
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/partsfoundry/terminal_contract"
 readme = "README.md"
+documentation = "https://docs.rs/terminal_contract"
 keywords = ["no-std", "terminal", "protocol"]
 categories = ["no-std", "no-std::no-alloc", "os"]
 publish = false     # stays false until the release that publishes this crate
+include = [
+    "/src/**",
+    "/falsifications/**",
+    "/Cargo.toml",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE-APACHE",
+    "/LICENSE-MIT",
+]
 
 # The wire half of a terminal: the words its clients, its input driver and its supervisor send it,
 # and the words it answers with. A leaf with no dependencies, so every side links the words

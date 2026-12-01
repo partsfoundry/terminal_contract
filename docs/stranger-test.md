@@ -18,4 +18,7 @@ What a run is:
    not against the stranger.
 4. Record the date on the line below.
 
+No stranger has run the check yet, so the line below still reads `none`; the weekly job reads it
+in that form, and the first run replaces it with that run's date.
+
 Last run: none

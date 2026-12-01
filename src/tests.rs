@@ -138,3 +138,28 @@ fn a_reserved_bit_is_refused() {
         }
     }
 }
+
+/// `pack_bytes` takes at most eight bytes, little-endian, and `unpack_bytes` gives back exactly
+/// the count asked for, with the rest zero, and refuses a count no word can hold.
+#[test]
+fn bytes_pack_and_unpack_through_one_word() {
+    assert_eq!(proto::pack_bytes(b""), (0, 0));
+    assert_eq!(proto::pack_bytes(b"\x01\x02"), (0x0201, 2));
+    assert_eq!(
+        proto::pack_bytes(b"abcdefgh"),
+        (u64::from_le_bytes(*b"abcdefgh"), 8)
+    );
+    assert_eq!(
+        proto::pack_bytes(b"abcdefghi"),
+        (u64::from_le_bytes(*b"abcdefgh"), 8)
+    );
+
+    let word = u64::from_le_bytes(*b"abcdefgh");
+    assert_eq!(proto::unpack_bytes(word, 0), Some([0; 8]));
+    assert_eq!(proto::unpack_bytes(word, 1), Some(*b"a\0\0\0\0\0\0\0"));
+    assert_eq!(proto::unpack_bytes(word, 7), Some(*b"abcdefg\0"));
+    assert_eq!(proto::unpack_bytes(word, 8), Some(*b"abcdefgh"));
+    assert_eq!(proto::unpack_bytes(word, 9), None);
+    assert_eq!(proto::unpack_bytes(word, usize::MAX), None);
+    assert_eq!(proto::MAXIMUM_REGISTER_BYTES, 8);
+}

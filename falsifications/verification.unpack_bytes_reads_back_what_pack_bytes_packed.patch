@@ -1,0 +1,21 @@
+Falsifies `terminal_contract::verification::unpack_bytes_reads_back_what_pack_bytes_packed`.
+
+The defect: the unpacking keeps the whole word for a count of seven as well as eight. A raw read
+of seven bytes then hands its reader an eighth byte that was never typed, and a reader that
+trusts the answer's zeros as padding takes that stray byte as input.
+
+Expected to fail: the harness's `assert_eq!` on the last unpacked byte, on a count of seven and a
+word whose top byte is not zero.
+
+diff --git a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -375,7 +375,7 @@
+     if count > MAXIMUM_REGISTER_BYTES {
+         return None;
+     }
+-    let kept = if count == MAXIMUM_REGISTER_BYTES {
++    let kept = if count + 1 >= MAXIMUM_REGISTER_BYTES {
+         word
+     } else {
+         word & ((1 << (count * 8)) - 1)

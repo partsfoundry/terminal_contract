@@ -1,7 +1,8 @@
 //! The inter-process communication (IPC) framing of a terminal served over a message-passing
-//! call: the operations, flags, badges and limits shared by the terminal, its clients, its input
-//! driver and its supervisor. This is a **userspace protocol**, not a kernel's application binary
-//! interface (ABI): a kernel routes these words without reading them.
+//! call: the operations, flags, badges and the one register limit ([`MAXIMUM_REGISTER_BYTES`])
+//! shared by the terminal, its clients, its input driver and its supervisor. This is a
+//! **userspace protocol**, not a kernel's application binary interface (ABI): a kernel routes
+//! these words without reading them.
 //!
 //! A wire-only leaf: it depends on nothing, so a kernel and every client link the words without
 //! linking the line editor that serves them.
@@ -10,8 +11,57 @@
 //! word packs an operation and a length or count ([`req`]); a server takes it apart with
 //! [`decode`]. Bulk data never rides in the words: a client shares an output page (it writes, the
 //! terminal reads) and an input page (the terminal writes, it reads) with the terminal.
+//!
+//! # What the contract needs from a transport
+//!
+//! The words assume a kernel that passes small messages between processes and nothing else:
+//!
+//! - **A call**: a client sends two words and blocks until the server answers two. The
+//!   documentation calls the request's words the first and second word (`w0` in parameter
+//!   names) and the reply's words `r0` and `r1`. `CALL` is that operation.
+//! - **A one-way send** (`SEND`): two or three words with no reply, which the supervisor's control
+//!   messages and the terminal's notes use. A rendezvous is a send that waits until the receiver
+//!   takes the message, so the receiver's pace is the flow control. `SEND_CAPABILITY` is a send
+//!   that also hands over one capability, such as a run of memory.
+//! - **A reply capability**: the one-shot right to answer a call. The server holds it while a read
+//!   is parked, and it cannot leave the process that holds it.
+//! - **A badge per copy of an endpoint**: a number the kernel stamps on every message sent through
+//!   that copy, which the holder cannot change. [`admits`] is the table of what each badge may ask.
+//! - **Slots**: the positions in a program's table of capabilities, where the supervisor puts the
+//!   terminal's endpoints before it starts.
+//! - **Two shared pages** per client, the output page and the input page above.
 
 #![no_std]
+#![forbid(unsafe_code)]
+
+//! # Limits
+//!
+//! The crate fixes no page size and no longest line. The transport fixes the page size, and a
+//! terminal bounds every length it reads or writes by the page it shares. The one limit the words
+//! carry is [`MAXIMUM_REGISTER_BYTES`], the bytes one word packs ([`pack_bytes`]).
+//!
+//! # Examples
+//!
+//! A client builds a request, and a terminal takes it apart and checks the badge.
+//!
+//! ```
+//! use terminal_contract::{
+//!     BAD_REQUEST, OPERATION_QUIESCE, OPERATION_WRITE, SUPERVISOR_BADGE, admits, decode, req,
+//! };
+//!
+//! // A client asks the terminal to print five bytes from its output page.
+//! let word = req(OPERATION_WRITE, 5);
+//!
+//! // The server takes the word apart, refusing any reserved bit, and checks the badge.
+//! assert_eq!(decode(word), Some((OPERATION_WRITE, 5)));
+//! assert_eq!(decode(word | 1 << 40), None); // answered with BAD_REQUEST
+//! assert!(admits(0, OPERATION_WRITE));
+//!
+//! // Only the supervisor's copy may quiesce the terminal.
+//! assert!(!admits(0, OPERATION_QUIESCE));
+//! assert!(admits(SUPERVISOR_BADGE, OPERATION_QUIESCE));
+//! assert_eq!(BAD_REQUEST, u64::MAX);
+//! ```
 
 /// Request opcode, in bits 63:56 of the first `CALL` word. The low 32 bits carry a length
 /// or count; bits 55:32 are reserved and must be zero, and a terminal refuses a request that sets
@@ -132,6 +182,14 @@ pub const SUPERVISOR_BADGE: u64 = 3;
 ///
 /// `true` says only that the badge admits it; the terminal may still refuse it in its state (a
 /// second parked read, a quiesce with no control endpoint).
+///
+/// ```
+/// use terminal_contract::{OPERATION_READRAW, OPERATION_WRITE, RAW_ONLY_BADGE, admits};
+///
+/// // A raw-mode program's copy reads keys and cannot write to the shell's screen.
+/// assert!(admits(RAW_ONLY_BADGE, OPERATION_READRAW));
+/// assert!(!admits(RAW_ONLY_BADGE, OPERATION_WRITE));
+/// ```
 pub const fn admits(badge: u64, operation: u64) -> bool {
     match badge {
         0 => matches!(
@@ -246,8 +304,83 @@ pub const FLAG_RETRY: u64 = 1 << 2;
 
 /// **Whether a read reply means "ask again".** One test for both read shapes, so a reader
 /// cannot check the flag in the wrong register.
+///
+/// A client reads a raw reply: a retry asks again, a refusal gives up, and anything else is data.
+///
+/// ```
+/// use terminal_contract::{BAD_REQUEST, FLAG_RETRY, is_retry, unpack_bytes};
+///
+/// fn read_raw(reply: (u64, u64)) -> Option<[u8; 8]> {
+///     let (r0, r1) = reply;
+///     if is_retry(r0, r1) || r0 == BAD_REQUEST {
+///         return None; // send the read again, or give up
+///     }
+///     unpack_bytes(r1, r0 as usize)
+/// }
+///
+/// assert_eq!(read_raw((0, FLAG_RETRY)), None);
+/// assert_eq!(read_raw((BAD_REQUEST, 0)), None);
+/// let hi = u64::from_le_bytes(*b"hi\0\0\0\0\0\0");
+/// assert_eq!(read_raw((2, hi)), Some(*b"hi\0\0\0\0\0\0"));
+/// ```
 pub const fn is_retry(r0: u64, r1: u64) -> bool {
     r0 == 0 && r1 == FLAG_RETRY
+}
+
+/// **The most bytes one word carries: 8.** [`OPERATION_BYTES`], [`OPERATION_PRINT`],
+/// [`OPERATION_READRAW`] and [`OPERATION_READ_LINE_BYTES`] pack up to this many bytes into one
+/// word, little-endian.
+pub const MAXIMUM_REGISTER_BYTES: usize = 8;
+
+/// **Packs the first bytes of `bytes` into one word**, little-endian, and answers the word with
+/// the count it took: all of `bytes` when it holds at most [`MAXIMUM_REGISTER_BYTES`], otherwise
+/// the first eight. A sender loops until the count it has sent reaches the length. The bytes past
+/// the count are zero.
+///
+/// ```
+/// use terminal_contract::{pack_bytes, unpack_bytes};
+///
+/// let (word, taken) = pack_bytes(b"hello, world");
+/// assert_eq!(taken, 8);
+/// assert_eq!(unpack_bytes(word, taken), Some(*b"hello, w"));
+/// assert_eq!(pack_bytes(b"hi"), (0x6968, 2));
+/// ```
+pub const fn pack_bytes(bytes: &[u8]) -> (u64, usize) {
+    let taken = if bytes.len() < MAXIMUM_REGISTER_BYTES {
+        bytes.len()
+    } else {
+        MAXIMUM_REGISTER_BYTES
+    };
+    let mut word = [0u8; MAXIMUM_REGISTER_BYTES];
+    word.split_at_mut(taken)
+        .0
+        .copy_from_slice(bytes.split_at(taken).0);
+    (u64::from_le_bytes(word), taken)
+}
+
+/// **Unpacks `count` bytes from a word** packed little-endian, as a reply to
+/// [`OPERATION_READRAW`] or [`OPERATION_READ_LINE_BYTES`] carries them in r1 with the count in r0.
+/// The first `count` bytes of the answer are the data and the rest are zero, so a reader takes
+/// `&bytes[..count]`. Answers `None` when `count` is past [`MAXIMUM_REGISTER_BYTES`], since no word
+/// holds more.
+///
+/// ```
+/// use terminal_contract::unpack_bytes;
+///
+/// let word = u64::from_le_bytes(*b"abcdefgh");
+/// assert_eq!(unpack_bytes(word, 3), Some(*b"abc\0\0\0\0\0"));
+/// assert_eq!(unpack_bytes(word, 9), None);
+/// ```
+pub const fn unpack_bytes(word: u64, count: usize) -> Option<[u8; MAXIMUM_REGISTER_BYTES]> {
+    if count > MAXIMUM_REGISTER_BYTES {
+        return None;
+    }
+    let kept = if count == MAXIMUM_REGISTER_BYTES {
+        word
+    } else {
+        word & ((1 << (count * 8)) - 1)
+    };
+    Some(kept.to_le_bytes())
 }
 
 /// The reply to a request whose opcode the terminal does not implement, or whose first word sets
