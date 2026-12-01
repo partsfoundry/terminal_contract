@@ -7,15 +7,14 @@ without breaking a client that already relies on it being ignored.
 Expected to fail: the harness's `assert_eq!`, on any word with bit 55 set and bits 54 to 32 clear.
 
 diff --git a/src/lib.rs b/src/lib.rs
-index a0b1ce1..dc39f6a 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -208,7 +208,7 @@ pub const fn len(w0: u64) -> usize {
+@@ -502,7 +502,7 @@ pub const fn len(word: u64) -> usize {
  }
  
  /// Bits 55:32 of a request's first word, which no operation gives a meaning.
--const RESERVED_REQUEST_BITS: u64 = ((1 << OPERATION_SHIFT) - 1) & !0xffff_ffff;
-+const RESERVED_REQUEST_BITS: u64 = ((1 << (OPERATION_SHIFT - 1)) - 1) & !0xffff_ffff;
+-const RESERVED_REQUEST_BITS: u64 = ((1 << OPERATION_SHIFT) - 1) & !COUNT_BITS;
++const RESERVED_REQUEST_BITS: u64 = ((1 << (OPERATION_SHIFT - 1)) - 1) & !COUNT_BITS;
  
- /// **A request's first word as a server reads it**: its operation and its length or count, or
- /// `None` when any reserved bit (55:32) is set. A terminal answers `None` with [`BAD_REQUEST`]
+ /// **A request's first word as a server reads it**: its operation and its length or count.
+ #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

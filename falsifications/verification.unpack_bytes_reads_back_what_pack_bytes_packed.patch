@@ -10,7 +10,7 @@ word whose top byte is not zero.
 diff --git a/src/lib.rs b/src/lib.rs
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -375,7 +375,7 @@
+@@ -768,7 +768,7 @@
      if count > MAXIMUM_REGISTER_BYTES {
          return None;
      }

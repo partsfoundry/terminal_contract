@@ -15,6 +15,23 @@ release's heading gets its date, in UTC, when the tag goes on; no release has on
   uses, states its one limit, and carries the README's example and one that reads a reply.
 - A `documentation` key, and an `include` list so the package ships the source and not the CI
   files.
+- The operation, badge, control, note, start-flag and reply-flag words are each a
+  `#[repr(transparent)]` word type with named values, in place of bare `u64` constants. The
+  compiler then catches a value of one kind passed where another belongs, and an unknown value
+  survives. The
+  operations take spelled-out names (`Operation::READ_LINE`, `Operation::INTERRUPT_COUNT`,
+  `Operation::RAW_MODE`, `Operation::READ_RAW`), and an operation prints by name.
+- `request(operation, count)` replaces `req`, and refuses an operation the contract does not
+  define or a count outside the range that operation takes, rather than masking it into another
+  word. `Operation::BYTES` and `Operation::PRINT` take one to eight bytes, so `request` refuses
+  a count of zero.
+- `Request::decode` replaces `decode`, and says why it refused a word: a reserved bit, an unknown
+  operation or a count out of range. A Kani harness proves `request` takes exactly the documented
+  counts.
+- `VERSION` is 1.0, `1 << 16`, with the breaking part in bits 31 to 16, so every contract states
+  its version the same way. Its documentation lists every number a peer compiles in.
+- `is_retry` ignores reply-flag bits the contract does not define, so a later flag does not hide a
+  retry.
 
 ## BUGS
 

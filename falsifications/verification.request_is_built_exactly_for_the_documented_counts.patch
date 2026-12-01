@@ -1,0 +1,20 @@
+Falsifies `terminal_contract::verification::request_is_built_exactly_for_the_documented_counts`.
+
+The defect: the range of a bytes request and of a print starts at zero rather than one. A client
+could then send a bytes request that carries no byte, and a terminal would serve an empty write
+that the contract says cannot exist, so a peer that counts on at least one byte reads garbage.
+
+Expected to fail: the harness's `assert!(expected)`, on operation 3 or 5 with a count of zero.
+
+diff --git a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -201,7 +201,7 @@ impl Operation {
+     const fn counts(self) -> Option<(u64, u64)> {
+         Some(match self {
+             Operation::WRITE | Operation::READ_LINE => (0, COUNT_BITS),
+-            Operation::BYTES | Operation::PRINT => (1, MAXIMUM_REGISTER_BYTES as u64),
++            Operation::BYTES | Operation::PRINT => (0, MAXIMUM_REGISTER_BYTES as u64),
+             Operation::RAW_MODE => (0, 1),
+             Operation::INTERRUPT_COUNT
+             | Operation::READ_RAW

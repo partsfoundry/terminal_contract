@@ -3,3 +3,4 @@
 # nobody says its expansion). A line without a reason is refused. Plurals with `s` or `es` follow.
 #
 # lba  the specifications and every reader say LBA
+formatter  the standard library names the argument of Display and Debug so (core::fmt::Formatter)
