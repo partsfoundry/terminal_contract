@@ -6,7 +6,7 @@
 [![minimum Rust version](https://img.shields.io/badge/rust-1.88%2B-blue.svg)](https://github.com/partsfoundry/terminal_contract/blob/main/Cargo.toml)
 
 The request and reply words of a terminal that serves its clients over a message-passing call.
-`no_std`, no dependencies, no `unsafe`. The terminal, its clients, its input driver and its
+`no_std`, no dependencies, and `#![forbid(unsafe_code)]`. The terminal, its clients, its input driver and its
 supervisor share this one definition, so none of them can drift from the others.
 
 The crate is the wire half only. It carries the operations, the reply flags, the badges that limit
@@ -25,7 +25,9 @@ client links the words without linking the editor.
 - Bulk data never rides in the words. A client shares an output page and an input page with the
   terminal, and `OPERATION_WRITE` and `OPERATION_READLINE` name lengths in them. `OPERATION_BYTES`,
   `OPERATION_PRINT`, `OPERATION_READRAW` and `OPERATION_READ_LINE_BYTES` carry up to eight bytes in
-  the second word instead, packed little-endian.
+  the second word instead, packed little-endian. `pack_bytes` packs them, and `unpack_bytes` reads
+  them back and refuses a count past `MAXIMUM_REGISTER_BYTES`, which is 8. The transport fixes the
+  page size, and the crate states no other limit.
 - A badge on a copy of the endpoint is an allowlist, and `admits(badge, operation)` is the whole
   table. An unbadged copy serves the client operations. `RAW_ONLY_BADGE` serves raw mode alone,
   and `STDIN_BADGE` serves the line the owner types and nothing else. `SUPERVISOR_BADGE` serves
@@ -59,12 +61,15 @@ assert_eq!(BAD_REQUEST, u64::MAX);
 
 ## What is proven
 
-Three Kani harnesses in `src/verification.rs` hold for every input, not a sample:
+Four Kani harnesses in `src/verification.rs` hold for every input, not a sample:
 
 - `decode` answers every first word without panicking, and a word it accepts is the word `req`
   builds from the operation and length it answers. `admits` answers every badge and operation.
 - `decode` answers `None` exactly when one of bits 55 to 32 is set.
 - `admits` is the table its documentation states, for every badge and every operation.
+- `unpack_bytes` reads back what `pack_bytes` packed, for every run of up to nine bytes. For
+  every word it answers the first `count` bytes followed by zeros, and it refuses every count past
+  eight.
 
 Each harness has a patch in `falsifications/` that breaks the code it checks and turns that harness
 red. The unit tests also pin the wire values of the flags and the identity, and the doctests run
@@ -86,10 +91,10 @@ that serves them.
 
 Install Kani 0.68.0, the version CI uses, with `cargo install --locked kani-verifier --version
 0.68.0`, then `cargo kani setup`, which downloads a model checker and so needs network access.
-After that, `cargo kani` runs the three harnesses in a few seconds once the crate compiles. A
+After that, `cargo kani` runs the four harnesses in about ten seconds, the build included. A
 passing run also prints checks marked `UNREACHABLE` and an `internal error: entered unreachable
-code` description, which are checks proved unreachable. Only the final line, `Complete - 3
-successfully verified harnesses, 0 failures, 3 total.`, matters. To run one harness, use `cargo
+code` description, which are checks proved unreachable. Only the final line, `Complete - 4
+successfully verified harnesses, 0 failures, 4 total.`, matters. To run one harness, use `cargo
 kani --harness verification::admits_follows_the_documented_badge_table --exact`.
 
 To replay one falsification patch:
