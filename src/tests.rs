@@ -29,7 +29,10 @@ const DEFINED: [(u8, u64, u64); 10] = [
 fn a_retry_is_never_mistaken_for_data() {
     let retry = u64::from(ReplyFlags::RETRY);
     assert!(proto::is_retry(0, retry));
-    assert!(proto::is_retry(0, retry | 1 << 40), "an unknown bit is ignored");
+    assert!(
+        proto::is_retry(0, retry | 1 << 40),
+        "an unknown bit is ignored"
+    );
     assert!(!proto::is_retry(0, 0), "an empty line is not a retry");
     assert!(!proto::is_retry(0, u64::from(ReplyFlags::INTERRUPTED)));
     assert!(
@@ -166,7 +169,10 @@ fn a_request_is_built_exactly_for_the_counts_its_operation_takes() {
             assert_eq!(proto::operation(word), operation);
             assert_eq!(proto::len(word), count as usize);
             let decoded = Request::decode(word).unwrap();
-            assert_eq!((decoded.operation, decoded.count), (operation, count as usize));
+            assert_eq!(
+                (decoded.operation, decoded.count),
+                (operation, count as usize)
+            );
         }
         let mut outside = std::vec![greatest as usize + 1];
         if least > 0 {

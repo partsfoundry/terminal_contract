@@ -77,7 +77,10 @@ fn admits_follows_the_documented_badge_table() {
         3 => number == 8,
         _ => false,
     };
-    assert_eq!(admits(Badge::from(badge), Operation::from(number)), expected);
+    assert_eq!(
+        admits(Badge::from(badge), Operation::from(number)),
+        expected
+    );
 }
 
 /// Falsification: replayable `falsifications/verification.unpack_bytes_reads_back_what_pack_bytes_packed.patch`
