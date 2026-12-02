@@ -32,6 +32,8 @@ release's heading gets its date, in UTC, when the tag goes on; no release has on
   its version the same way. Its documentation lists every number a peer compiles in.
 - `is_retry` ignores reply-flag bits the contract does not define, so a later flag does not hide a
   retry.
+- The documentation says a terminal sends zero in every reply bit and word the contract does not
+  define, the writer's half of the rule that a client ignores them.
 
 ## BUGS
 
