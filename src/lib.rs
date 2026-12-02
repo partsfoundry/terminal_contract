@@ -12,9 +12,10 @@
 //! [`Request::decode`]. Bulk data never rides in the words: a client shares an output page (it
 //! writes, the terminal reads) and an input page (the terminal writes, it reads) with the terminal.
 //!
-//! In a reply, the terminal sends zero in every bit and word the contract does not define: `r1` is
-//! zero for an operation whose documentation names only `r0`, and so is every [`ReplyFlags`] bit
-//! without a name. A client ignores them, so a terminal built later can give one a meaning.
+//! In a reply, the terminal sends zero in every bit and word the contract does not define: `r1` in
+//! a reply whose documentation names only `r0`, the bytes of `r1` past the count in a reply that
+//! packs bytes, and every [`ReplyFlags`] bit without a name. A client ignores them. Giving one a
+//! meaning still raises the breaking part of [`VERSION`].
 //!
 //! # What the contract needs from a transport
 //!
@@ -104,7 +105,7 @@ impl Operation {
     /// Application → terminal: read one line. The count is a prompt length (0 for none, up to
     /// `u32::MAX`); the prompt bytes are in the client's output page. The reply comes when a line
     /// is ready: r0 = line length (the bytes are in the client's input page), r1 =
-    /// [`ReplyFlags::EOF`] / [`ReplyFlags::INTERRUPTED`] or 0.
+    /// [`ReplyFlags::EOF`], [`ReplyFlags::INTERRUPTED`], [`ReplyFlags::RETRY`] or 0.
     #[doc(alias = "readline")]
     pub const READ_LINE: Operation = Operation(2);
     /// Input driver → terminal: `count` (1 to 8) raw wire bytes, packed little-endian in the
@@ -169,9 +170,9 @@ impl Operation {
     /// The terminal's own line discipline echoes and edits the line; once it is complete, the reply
     /// is r0 = count (1 to 8) and r1 = the bytes, packed little-endian as [`Operation::READ_RAW`]
     /// packs them. Later calls drain the rest of the line, its `\n` included, before the next line
-    /// begins. r0 = 0 is end of input: `^D`, a `^C`, a quiesce, or raw mode, none of which a
-    /// reader can wait through. A terminal refuses it in raw mode, and while another such read is
-    /// parked. No page takes part.
+    /// begins. r0 = 0, with r1 = 0, is end of input: `^D`, a `^C`, a quiesce, or raw mode, none of
+    /// which a reader can wait through. A terminal refuses it in raw mode, and while another such
+    /// read is parked. No page takes part.
     pub const READ_LINE_BYTES: Operation = Operation(10);
 
     /// The operation's name as its constant spells it, or `None` for a number this contract does
@@ -649,8 +650,8 @@ impl fmt::Display for DecodeError {
 impl core::error::Error for DecodeError {}
 
 /// **The flags of a read's reply**, in r1 of an [`Operation::READ_LINE`] reply and of a retried
-/// [`Operation::READ_RAW`] reply. A terminal sends zero in every bit this contract
-/// does not define, and a reader ignores those bits.
+/// [`Operation::READ_RAW`] reply. A terminal sends zero in every bit this contract does not define,
+/// and a reader ignores those bits.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
 pub struct ReplyFlags(u64);
