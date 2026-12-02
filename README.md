@@ -34,6 +34,8 @@ client links the words without linking the editor.
   eight that way. `pack_bytes` packs them, and `unpack_bytes` reads them back and refuses a count
   past `MAXIMUM_REGISTER_BYTES`, which is 8. The transport fixes the page size, and the crate
   states no other limit.
+- In a reply, the terminal sends zero in every bit and word the contract does not define, and a
+  client ignores them.
 - A badge on a copy of the endpoint is an allowlist, and `admits(badge, operation)` is the whole
   table. An unbadged copy serves the client operations. `Badge::RAW_ONLY` serves raw mode alone,
   and `Badge::STDIN` serves the line the owner types and nothing else. `Badge::SUPERVISOR` serves

@@ -12,6 +12,10 @@
 //! [`Request::decode`]. Bulk data never rides in the words: a client shares an output page (it
 //! writes, the terminal reads) and an input page (the terminal writes, it reads) with the terminal.
 //!
+//! In a reply, the terminal sends zero in every bit and word the contract does not define: `r1` is
+//! zero for an operation whose documentation names only `r0`, and so is every [`ReplyFlags`] bit
+//! without a name. A client ignores them, so a terminal built later can give one a meaning.
+//!
 //! # What the contract needs from a transport
 //!
 //! The words assume a kernel that passes small messages between processes and nothing else:
@@ -645,7 +649,8 @@ impl fmt::Display for DecodeError {
 impl core::error::Error for DecodeError {}
 
 /// **The flags of a read's reply**, in r1 of an [`Operation::READ_LINE`] reply and of a retried
-/// [`Operation::READ_RAW`] reply. A reader ignores a bit this contract does not define.
+/// [`Operation::READ_RAW`] reply. A terminal sends zero in every bit this contract
+/// does not define, and a reader ignores those bits.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
 pub struct ReplyFlags(u64);
