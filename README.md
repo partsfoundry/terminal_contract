@@ -52,20 +52,22 @@ client links the words without linking the editor.
 ```rust
 use terminal_contract::{admits, request, Badge, Operation, Request, BAD_REQUEST};
 
-// A client asks the terminal to print five bytes from its output page.
-let word = request(Operation::WRITE, 5)?;
+fn main() -> Result<(), Box<dyn core::error::Error>> {
+    // A client asks the terminal to print five bytes from its output page.
+    let word = request(Operation::WRITE, 5)?;
 
-// The server takes the word apart, refusing any reserved bit, and checks the badge.
-let asked = Request::decode(word)?;
-assert_eq!((asked.operation, asked.count), (Operation::WRITE, 5));
-assert!(Request::decode(word | 1 << 40).is_err()); // answered with BAD_REQUEST
-assert!(admits(Badge::UNBADGED, Operation::WRITE));
+    // The server takes the word apart, refusing any reserved bit, and checks the badge.
+    let asked = Request::decode(word)?;
+    assert_eq!((asked.operation, asked.count), (Operation::WRITE, 5));
+    assert!(Request::decode(word | 1 << 40).is_err()); // answered with BAD_REQUEST
+    assert!(admits(Badge::UNBADGED, Operation::WRITE));
 
-// Only the supervisor's copy may quiesce the terminal.
-assert!(!admits(Badge::UNBADGED, Operation::QUIESCE));
-assert!(admits(Badge::SUPERVISOR, Operation::QUIESCE));
-assert_eq!(BAD_REQUEST, u64::MAX);
-# Ok::<(), Box<dyn core::error::Error>>(())
+    // Only the supervisor's copy may quiesce the terminal.
+    assert!(!admits(Badge::UNBADGED, Operation::QUIESCE));
+    assert!(admits(Badge::SUPERVISOR, Operation::QUIESCE));
+    assert_eq!(BAD_REQUEST, u64::MAX);
+    Ok(())
+}
 ```
 
 ## What is proven
@@ -102,17 +104,29 @@ that serves them.
 
 Install Kani 0.68.0, the version CI uses, with `cargo install --locked kani-verifier --version
 0.68.0`, then `cargo kani setup`, which downloads a model checker and so needs network access.
-After that, `cargo kani` runs the five harnesses in about ten seconds, the build included. A
-passing run also prints checks marked `UNREACHABLE` and an `internal error: entered unreachable
-code` description, which are checks proved unreachable. Only the final line, `Complete - 5
-successfully verified harnesses, 0 failures, 5 total.`, matters. To run one harness, use `cargo
-kani --harness verification::admits_follows_the_documented_badge_table --exact`.
+After that, `cargo kani` runs the five harnesses in under half a minute, the build included, at
+about 600 megabytes of peak memory.
+
+A passing run prints lines that look like failures:
+
+- checks marked `UNREACHABLE`, and an `internal error: entered unreachable code` description on one
+  of them, which are checks proved unreachable;
+- a warning that `register_tool` is an unstable feature;
+- a warning that unsupported constructs (`caller_location`, a foreign function) were found and that
+  verification fails if one is reachable, and none is;
+- many `aborting path on assume(false)` lines from the solver.
+
+Only the final line, `Complete - 5 successfully verified harnesses, 0 failures, 5 total.`, matters.
+
+To run one harness, use
+`cargo kani --harness verification::admits_follows_the_documented_badge_table --exact`.
 
 To replay one falsification patch:
 
 ```sh
 git apply falsifications/verification.admits_follows_the_documented_badge_table.patch
-cargo kani --harness verification::admits_follows_the_documented_badge_table --exact   # ends VERIFICATION:- FAILED
+cargo kani --harness verification::admits_follows_the_documented_badge_table --exact
+# prints VERIFICATION:- FAILED and exits 1
 git checkout -- src
 ```
 
