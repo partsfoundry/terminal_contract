@@ -18,7 +18,20 @@ What a run is:
    not against the stranger.
 4. Record the date on the line below.
 
-No stranger has run the check yet, so the line below still reads `none`; the weekly job reads it
-in that form, and the first run replaces it with that run's date.
+Last run: 2026-12-03
 
-Last run: none
+Result of that run, against `e48664d`: the stranger built the crate, passed 11 unit tests and 11
+documentation tests, built it for the three bare-metal targets, proved all five Kani harnesses in
+23 to 26 seconds at about 600 megabytes of peak memory, turned each harness red with its
+falsification patch and reverted it, checked the minimum Rust version, and ran a program of its own
+against the public interface, without reading a source file. Every promise it tested held. The
+bare-metal targets, Rust 1.88 and Kani were already installed, so the run did not show whether the
+install steps work.
+
+It found five gaps in the README, which the change that recorded the run fixed: the stated proof
+time was too short, the peak memory was missing, three alarming kinds of output were not named, the
+README called a line of a falsified run its last, and the example did not compile when copied. It
+also noted that the README does not say Kani writes into `target/`, which needed no change.
+
+One finding stays open: `Badge`, `Control`, `Note`, `StartFlags` and `ReplyFlags` print a bare
+number in `Debug` output, where `Operation` prints its name.

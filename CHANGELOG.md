@@ -34,6 +34,8 @@ release's heading gets its date, in UTC, when the tag goes on; no release has on
   retry.
 - The documentation says a terminal sends zero in every reply bit and word the contract does not
   define, the writer's half of the rule that a client ignores them.
+- The README states what the proofs cost and what a passing run prints, and its example compiles
+  when copied into a program, all found by the first stranger run.
 
 ## BUGS
 
