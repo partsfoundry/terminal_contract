@@ -104,15 +104,15 @@ that serves them.
 
 Install Kani 0.68.0, the version CI uses, with `cargo install --locked kani-verifier --version
 0.68.0`, then `cargo kani setup`, which downloads a model checker and so needs network access.
-After that, `cargo kani` runs the five harnesses in under half a minute, the build included, at
+After that, `cargo kani` runs the five harnesses in about half a minute, the build included, at
 about 600 megabytes of peak memory.
 
 A passing run prints lines that look like failures:
 
-- checks marked `UNREACHABLE`, and an `internal error: entered unreachable code` description on one
-  of them, which are checks proved unreachable;
+- checks marked `UNREACHABLE`, which no input reaches;
+- a passing check whose description is `internal error: entered unreachable code`;
 - a warning that `register_tool` is an unstable feature;
-- a warning that unsupported constructs (`caller_location`, a foreign function) were found and that
+- a warning that lists unsupported constructs (`caller_location`, a foreign function) and says
   verification fails if one is reachable, and none is;
 - many `aborting path on assume(false)` lines from the solver.
 

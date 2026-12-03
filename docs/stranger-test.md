@@ -30,7 +30,7 @@ install steps work.
 
 It found five gaps in the README, which the change that recorded the run fixed: the stated proof
 time was too short, the peak memory was missing, three alarming kinds of output were not named, the
-line a falsified run prints was called its last, and the example did not compile when copied. It
+README called a line of a falsified run its last, and the example did not compile when copied. It
 also noted that the README does not say Kani writes into `target/`, which needed no change.
 
 One finding stays open: `Badge`, `Control`, `Note`, `StartFlags` and `ReplyFlags` print a bare
