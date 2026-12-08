@@ -2,5 +2,5 @@
 #   src/lib.rs:4 # swapping the operand order is the same arithmetic
 # A line without a reason is refused, and a line naming a survivor that no longer exists is
 # refused too, so this list can only shrink by a diff that says why.
-src/lib.rs:741 # at a length of exactly eight both branches answer eight, so `<` and `<=` take the same count
-src/lib.rs:489 # request has already refused a count past bits 31:0, so the operation in bits 63:56 and the count share no bit and `|` and `^` give the same word
+src/lib.rs: replace < with <= in pack_bytes # at a length of exactly eight both branches answer eight, so `<` and `<=` take the same count
+src/lib.rs: replace | with ^ in request # request has already refused a count past bits 31:0, so the operation in bits 63:56 and the count share no bit and `|` and `^` give the same word
