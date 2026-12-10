@@ -5,6 +5,9 @@
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/partsfoundry/terminal_contract#license)
 [![minimum Rust version](https://img.shields.io/badge/rust-1.88%2B-blue.svg)](https://github.com/partsfoundry/terminal_contract/blob/main/Cargo.toml)
 
+> This crate moved to the module `moho_abi::terminal` in [nifeos/moho_abi](https://github.com/nifeos/moho_abi).
+> This repository is archived, and no change lands here.
+
 The request and reply words of a terminal that serves its clients over a message-passing call.
 `no_std`, no dependencies, and `#![forbid(unsafe_code)]`. The terminal, its clients, its input driver and its
 supervisor share this one definition, so none of them can drift from the others.
